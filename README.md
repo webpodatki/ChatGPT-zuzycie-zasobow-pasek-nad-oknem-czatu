@@ -1,36 +1,50 @@
 # Codex Usage Desk
 
-Local conversation client for the official Codex app-server, with an always-visible monitor above the conversation: task-plan progress, current and longer account rate-limit windows, thread token totals and context-window usage when available.
+Lokalny klient rozmów oparty na oficjalnym **Codex app-server**. Nad rozmową stale pokazuje pasek z postępem planu, dostępnymi limitami konta oraz danymi o tokenach i kontekście.
 
-## Important distinction
+## Ważne: osobne okno rozmowy
 
-This is a separate Codex client. The official Codex desktop app does not document a supported extension point for inserting a persistent header inside its existing conversation window. This project uses the official Codex app-server to provide its own conversation window and monitor in the same view. It does not modify or inject code into the official app.
+To osobny klient Codexa z własnym oknem rozmowy. Oficjalna aplikacja Codex nie udostępnia obecnie opisanego, wspieranego mechanizmu dodania stałego paska do jej natywnego okna. Projekt korzysta z oficjalnego protokołu app-server, aby wyświetlić rozmowę i monitor razem, w jednym widoku. Nie modyfikuje ani nie wstrzykuje kodu do aplikacji Codex.
 
-## Data shown
+## Jakie dane pokazuje
 
-- **Task progress:** measured only from explicit plan-step notifications. If the thread has no plan, it says “Brak planu”.
-- **Usage limits:** read from app-server `account/rateLimits/read`. If a window is absent, it says “Niedostępne”.
-- **Tokens and context:** account/thread usage and `thread/tokenUsage/updated`; usage is labeled as an estimate where the protocol does so. Context percentage is shown only with both token count and window size.
-- **Conversation state and elapsed time:** tracked from app-server turn events.
+- **Postęp zadania — mierzony ze zdarzeń planu:** procent wynika wyłącznie z jawnych kroków planu otrzymanych z app-servera. Jeśli rozmowa nie ma planu, aplikacja pokazuje „Brak planu”; nie wylicza fikcyjnego procentu z długości odpowiedzi.
+- **Limity konta — odczytane z app-servera:** źródłem jest `account/rateLimits/read`. Gdy serwer nie zwraca danego okna limitu, widnieje „Niedostępne”. Aplikacja nie zgaduje liczby ani resetu limitu.
+- **Tokeny i kontekst — szacunki, gdy protokół tak je oznacza:** wykorzystanie kontekstu pokazuje procent tylko wtedy, gdy dostępna jest liczba tokenów i rozmiar okna kontekstu. Brakujące dane są oznaczone jako niedostępne.
+- **Stan rozmowy i czas trwania:** aktualizowane na podstawie zdarzeń tur rozmowy w app-serverze.
 
-The app-server is experimental and the protocol can change. This initial prototype targets the protocol emitted by the Codex CLI version installed on the development machine. Approvals are shown in the client and require an explicit choice.
+Dostępność poszczególnych pól zależy od wersji Codex app-server oraz bieżącego konta. Protokół app-server jest eksperymentalny i może się zmieniać. Projekt nie odczytuje nieudokumentowanych endpointów ani elementów DOM. Nie pokazuje limitów, których źródło nie udostępnia.
 
-## Run locally
+## Wymagania
 
-Requirements: Node.js 20+ and the official Codex CLI available as `codex` in PATH. Sign in to Codex using the normal Codex CLI/app flow first.
+- Node.js w wersji 20 lub nowszej.
+- Oficjalny Codex CLI dostępny w systemie jako `codex`.
+- Zalogowane konto Codex skonfigurowane zwykłym przepływem aplikacji lub CLI.
+
+## Uruchomienie
+
+W katalogu projektu uruchom:
 
 ```powershell
 node server.mjs
 ```
 
-Open `http://127.0.0.1:4318`. To use a different CLI executable, set `CODEX_BIN`; to use a different port, set `PORT`.
+Następnie otwórz adres [http://127.0.0.1:4318](http://127.0.0.1:4318).
 
-All web access is bound to `127.0.0.1`. No app-server token or account credential is copied into this project. Do not expose the local server to the network.
+Zmienną `CODEX_BIN` można ustawić, aby wskazać inny plik wykonywalny CLI, a `PORT`, aby wybrać inny port.
 
-## Development
+Serwer nasłuchuje wyłącznie na `127.0.0.1`. Projekt nie kopiuje tokenów app-server ani danych logowania do repozytorium. Nie wystawiaj lokalnego serwera do sieci.
+
+## Testy
 
 ```powershell
 node --test
 ```
 
-Version is maintained in `package.json`; releases use `vMAJOR.MINOR.PATCH` tags. The app-server protocol schemas used during development are generated from the local CLI and are not bundled in the project.
+Testy sprawdzają normalizację dostępnych danych oraz to, że brakujące pomiary i procent planu nie są zmyślane.
+
+## Wersjonowanie i licencja
+
+Projekt ma własną wersję w pliku `package.json`. Wydania oznaczane są tagami `vMAJOR.MINOR.PATCH`. Kod projektu udostępniono na licencji MIT — szczegóły zawiera plik [LICENSE](LICENSE).
+
+Codex app-server i Codex CLI są produktami OpenAI. Ta niezależna aplikacja nie jest oficjalnym produktem ani rozszerzeniem OpenAI. Schematy protokołu wykorzystane podczas prac powstały z lokalnej wersji CLI i nie są dołączane do projektu.

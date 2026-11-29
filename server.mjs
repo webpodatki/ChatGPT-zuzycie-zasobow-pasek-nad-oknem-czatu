@@ -91,7 +91,7 @@ const server = http.createServer(async (req, res) => {
     if (req.method === 'POST' && url.pathname === '/api/refresh') { await refreshUsage(); await refreshThreads(); return json(res, 200, snapshot()); }
     if (req.method === 'POST' && url.pathname === '/api/thread/new') {
       const data = await body(req); const result = await client.request('thread/start', { cwd: data.cwd || process.cwd() });
-      const id = result.thread?.id || result.threadId; state.selectedThreadId = id; state.messages = []; state.plan = []; state.turnState = 'idle'; await refreshThreads(); await refreshUsage(); emit('state', snapshot()); return json(res, 200, snapshot());
+      const id = result.thread?.id || result.threadId; state.selectedThreadId = id; state.messages = []; state.plan = []; state.tokenUsage = null; state.accountUsage = null; state.turnStartedAt = null; state.turnState = 'idle'; await refreshThreads(); await refreshUsage(); emit('state', snapshot()); return json(res, 200, snapshot());
     }
     if (req.method === 'POST' && url.pathname === '/api/thread/select') { const data = await body(req); await selectThread(data.threadId); emit('state', snapshot()); return json(res, 200, snapshot()); }
     if (req.method === 'POST' && url.pathname === '/api/turn/send') {
@@ -121,3 +121,4 @@ emit('state', snapshot());
 server.listen(PORT, HOST, () => console.log(`Codex Usage Desk: http://${HOST}:${PORT}`));
 setInterval(() => refreshUsage().then(() => emit('state', snapshot())).catch(error => { state.error = error.message; emit('state', snapshot()); }), 60_000).unref();
 process.on('SIGINT', () => { client.stop(); server.close(() => process.exit(0)); });
+

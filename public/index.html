@@ -1,0 +1,14 @@
+<!doctype html>
+<html lang="pl">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Codex Usage Desk</title><link rel="stylesheet" href="/app.css"></head>
+<body>
+  <header class="topbar"><div><span class="brand-mark">C</span><strong>Codex Usage Desk</strong><span id="connection" class="connection">Łączenie z Codex…</span></div><div class="top-actions"><select id="thread-select" aria-label="Wybierz rozmowę"></select><button id="new-thread" class="secondary">Nowa rozmowa</button><button id="refresh" class="icon-button" title="Odśwież dane">↻</button></div></header>
+  <section class="monitor" aria-label="Dane o użyciu i postęp rozmowy">
+    <article class="metric"><span class="eyebrow">Postęp zadania</span><strong id="progress-value">Brak planu</strong><div class="progress-track"><i id="progress-bar"></i></div><small id="progress-note">Procent pojawi się, gdy plan jest dostępny.</small></article>
+    <article class="metric"><span id="limit-primary-label" class="eyebrow">Limit 5 h</span><strong id="limit-primary">Niedostępny</strong><small id="limit-primary-reset">Dane konta ładowane…</small></article>
+    <article class="metric"><span id="limit-secondary-label" class="eyebrow">Limit tygodniowy</span><strong id="limit-secondary">Niedostępny</strong><small id="limit-secondary-reset">Dane konta ładowane…</small></article>
+    <article class="metric"><span class="eyebrow">Tokeny / kontekst</span><strong id="tokens-value">Niedostępne</strong><small id="tokens-note">Oczekiwanie na dane aktywnej rozmowy.</small></article>
+  </section>
+  <main class="workspace"><aside class="sidebar"><div class="sidebar-heading">Rozmowy</div><div id="thread-list" class="thread-list"></div><div class="privacy-note">Lokalny klient Codex. Dane pozostają na tym komputerze.</div></aside><section class="chat"><div id="chat-title" class="chat-title">Wybierz lub utwórz rozmowę</div><div id="messages" class="messages"><div class="welcome"><h1>Rozmowa z Codex</h1><p>Monitor wykorzystania i plan zadań są przypięte nad rozmową.</p></div></div><div id="approval-area" class="approval-area"></div><form id="composer" class="composer"><textarea id="prompt" rows="2" placeholder="Opisz zadanie dla Codex…" disabled></textarea><button id="send" type="submit" disabled>Wyślij</button></form><div class="composer-note">Codex użyje ustawień uprawnień i zatwierdzeń tego klienta.</div></section></main>
+  <div id="toast" role="status" class="toast"></div><script type="module" src="/app.js"></script>
+</body></html>

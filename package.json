@@ -1,0 +1,9 @@
+{
+  "name": "codex-usage-desk",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "A local Codex app-server conversation client with a persistent usage monitor.",
+  "scripts": { "start": "node server.mjs", "test": "node --test" },
+  "engines": { "node": ">=20" }
+}

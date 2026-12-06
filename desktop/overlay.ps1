@@ -124,6 +124,7 @@ $refresh.Add_Click({
   $timer.Start()
  } catch { $status.Text = 'Cannot start Node.js'; $refresh.IsEnabled = $true }
 })
+$script:lastBoundsAt = [DateTime]::MinValue
 $positionTimer = New-Object Windows.Threading.DispatcherTimer
 $positionTimer.Interval = [TimeSpan]::FromMilliseconds(150)
 $positionTimer.Add_Tick({
@@ -133,14 +134,16 @@ $positionTimer.Add_Tick({
   $target = Get-Process ChatGPT -ErrorAction SilentlyContinue | Where-Object {
    $_.MainWindowHandle -ne 0 -and ($_.MainWindowHandle -eq $fg)
   } | Select-Object -First 1
-  if (!$target -or [OverlayNative]::IsIconic($target.MainWindowHandle)) { $window.Hide(); return }
+  if (!$target -or [OverlayNative]::IsIconic($target.MainWindowHandle)) { $script:lastBoundsAt = [DateTime]::MinValue; $window.Hide(); return }
   $root = [System.Windows.Automation.AutomationElement]::FromHandle($target.MainWindowHandle)
   $condition = New-Object System.Windows.Automation.PropertyCondition(
    [System.Windows.Automation.AutomationElement]::ClassNameProperty, 'ProseMirror')
   $editor = $root.FindFirst([System.Windows.Automation.TreeScope]::Descendants, $condition)
-  if (!$editor -or $editor.Current.IsOffscreen) { throw 'Editor unavailable' }
+  if (!$editor) { throw 'Editor unavailable' }
   $parent = [System.Windows.Automation.TreeWalker]::ControlViewWalker.GetParent($editor)
-  if (!$parent -or $parent.Current.ClassName -notmatch 'flex flex-col justify-end') { throw 'Composer unavailable' }
+  if (!$parent) { throw 'Composer unavailable' }
+  $class = $parent.Current.ClassName
+  if ($class -ne 'contents' -and $class -notmatch 'flex flex-col justify-end') { throw 'Composer unavailable' }
   $r = $parent.Current.BoundingRectangle
   if ($r.IsEmpty -or $r.Width -lt 320 -or $r.Height -le 0) { throw 'Invalid bounds' }
   $dpi = [OverlayNative]::GetDpiForWindow($target.MainWindowHandle)
@@ -160,7 +163,8 @@ $positionTimer.Add_Tick({
   }
   $window.Opacity = 1
   $window.IsHitTestVisible = $true
- } catch { $window.Hide() }
+  $script:lastBoundsAt = [DateTime]::UtcNow
+ } catch { if (([DateTime]::UtcNow - $script:lastBoundsAt).TotalMilliseconds -gt 1200) { $window.Hide() } }
 })
 $window.Opacity = 0
 $window.Add_SourceInitialized({

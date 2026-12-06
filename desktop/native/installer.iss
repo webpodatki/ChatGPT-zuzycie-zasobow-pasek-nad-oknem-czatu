@@ -15,16 +15,17 @@ UninstallDisplayIcon={app}\Monitor.exe
 [Languages]
 Name: "polish"; MessagesFile: "compiler:Languages\Polish.isl"
 [Tasks]
+Name: "startmenu"; Description: "Utwórz skrót w menu Start – ChatGPT Monitor"
 Name: "desktopicon"; Description: "Utwórz skrót na pulpicie"; Flags: unchecked
 Name: "startup"; Description: "Uruchamiaj monitor automatycznie po zalogowaniu do Windows"; Flags: unchecked
 [Files]
 Source: "publish\*"; DestDir: "{app}"; Flags: recursesubdirs ignoreversion
 [Icons]
-Name: "{group}\ChatGPT Monitor"; Filename: "{app}\Monitor.exe"
+Name: "{group}\ChatGPT Monitor"; Filename: "{app}\Monitor.exe"; Tasks: startmenu
 Name: "{userdesktop}\ChatGPT Monitor"; Filename: "{app}\Monitor.exe"; Tasks: desktopicon
 Name: "{userstartup}\ChatGPT Monitor"; Filename: "{app}\Monitor.exe"; Tasks: startup
 [Run]
 Filename: "{app}\Monitor.exe"; Description: "Uruchom ChatGPT Monitor"; Flags: postinstall nowait skipifsilent
 [Messages]
-polish.WelcomeLabel2=Instalator zainstaluje ChatGPT Monitor na tym komputerze i utworzy skrót w menu Start, w folderze ChatGPT Monitor.%n%nDo odczytu limitów wymagane są Node.js oraz Codex CLI z zalogowanym kontem ChatGPT.
+polish.WelcomeLabel2=Instalator zainstaluje ChatGPT Monitor na tym komputerze; w kolejnym kroku wybierzesz miejsca utworzenia skrótów.%n%nDo odczytu limitów wymagane są Node.js oraz Codex CLI z zalogowanym kontem ChatGPT.
 polish.SelectDirDesc=Wybierz folder, w którym zostaną zapisane pliki programu.

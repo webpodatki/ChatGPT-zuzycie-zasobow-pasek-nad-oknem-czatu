@@ -1,12 +1,22 @@
 # Run with powershell.exe -STA -File overlay.ps1
 $ErrorActionPreference = 'Stop'
-Add-Type -AssemblyName PresentationFramework, PresentationCore, WindowsBase
+Add-Type -AssemblyName PresentationFramework, PresentationCore, WindowsBase, UIAutomationClient, UIAutomationTypes
+Add-Type @'
+using System;
+using System.Runtime.InteropServices;
+public static class OverlayNative {
+ [DllImport("user32.dll")] public static extern IntPtr GetForegroundWindow();
+ [DllImport("user32.dll")] public static extern bool IsIconic(IntPtr h);
+ [DllImport("user32.dll")] public static extern bool SetWindowPos(IntPtr h, IntPtr after, int x, int y, int w, int height, uint flags);
+ [DllImport("user32.dll")] public static extern uint GetDpiForWindow(IntPtr h);
+}
+'@
 [xml]$xaml = @'
 <Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
  xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
  Title="ChatGPT Usage" Width="700" Height="36" MinWidth="320" MinHeight="36"
- WindowStyle="None" ResizeMode="CanResizeWithGrip" Topmost="True"
- ShowInTaskbar="True" Background="#202020" Foreground="#EEEEEE">
+ WindowStyle="None" ResizeMode="NoResize" Topmost="True" ShowActivated="False"
+ ShowInTaskbar="False" Background="#202020" Foreground="#EEEEEE">
  <DockPanel Margin="6,2">
   <Button x:Name="CloseButton" DockPanel.Dock="Right" Content="X" Width="25"/>
   <Button x:Name="RefreshButton" DockPanel.Dock="Right" Content="Refresh" Width="65" Margin="4,0"/>
@@ -86,7 +96,35 @@ $refresh.Add_Click({
   $timer.Start()
  } catch { $status.Text = 'Cannot start Node.js'; $refresh.IsEnabled = $true }
 })
-$status.Add_MouseLeftButtonDown({ if ($_.LeftButton -eq 'Pressed') { $window.DragMove() } })
+$positionTimer = New-Object Windows.Threading.DispatcherTimer
+$positionTimer.Interval = [TimeSpan]::FromMilliseconds(500)
+$positionTimer.Add_Tick({
+ try {
+  $handle = (New-Object Windows.Interop.WindowInteropHelper $window).Handle
+  $fg = [OverlayNative]::GetForegroundWindow()
+  $target = Get-Process ChatGPT -ErrorAction SilentlyContinue | Where-Object {
+   $_.MainWindowHandle -ne 0 -and ($_.MainWindowHandle -eq $fg -or $fg -eq $handle)
+  } | Select-Object -First 1
+  if (!$target -or [OverlayNative]::IsIconic($target.MainWindowHandle)) { $window.Opacity = 0; $window.IsHitTestVisible = $false; return }
+  $root = [System.Windows.Automation.AutomationElement]::FromHandle($target.MainWindowHandle)
+  $condition = New-Object System.Windows.Automation.PropertyCondition(
+   [System.Windows.Automation.AutomationElement]::ClassNameProperty, 'ProseMirror')
+  $editor = $root.FindFirst([System.Windows.Automation.TreeScope]::Descendants, $condition)
+  if (!$editor -or $editor.Current.IsOffscreen) { throw 'Editor unavailable' }
+  $parent = [System.Windows.Automation.TreeWalker]::ControlViewWalker.GetParent($editor)
+  if (!$parent -or $parent.Current.ClassName -notmatch 'flex flex-col justify-end') { throw 'Composer unavailable' }
+  $r = $parent.Current.BoundingRectangle
+  if ($r.IsEmpty -or $r.Width -lt 320 -or $r.Height -le 0) { throw 'Invalid bounds' }
+  $dpi = [OverlayNative]::GetDpiForWindow($target.MainWindowHandle)
+  $h = [int][Math]::Round(36 * $dpi / 96)
+  if ($h -le 0) { throw 'Invalid DPI' }
+  [void][OverlayNative]::SetWindowPos($handle, [IntPtr](-1), [int]$r.X, [int]($r.Y-$h-2), [int]$r.Width, $h, 0x0010)
+  $window.Opacity = 1
+  $window.IsHitTestVisible = $true
+ } catch { $window.Opacity = 0; $window.IsHitTestVisible = $false }
+})
+$window.Opacity = 0
+$window.Add_SourceInitialized({ $positionTimer.Start() })
 $close.Add_Click({ $window.Close() })
-$window.Add_Closed({ $timer.Stop(); if ($script:proc) { $script:proc.Dispose() } })
+$window.Add_Closed({ $positionTimer.Stop(); $timer.Stop(); if ($script:proc) { $script:proc.Dispose() } })
 [void]$window.ShowDialog()

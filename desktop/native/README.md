@@ -44,3 +44,7 @@ Projekt stanowi praktyczny przykład współpracy człowieka nieposiadającego u
 ## Test użytkowy wydania 0.8.0
 
 6 grudnia 2026 r. Rafał Kotyła przetestował poprawiony polskojęzyczny instalator, zainstalował i uruchomił aplikację na swoim komputerze z Windows oraz potwierdził jej prawidłowe działanie. Jest to potwierdzenie testu na jednym stanowisku, nie certyfikacja zgodności ze wszystkimi konfiguracjami Windows.
+
+## Pierwsze uruchomienie – ważne
+
+Po uruchomieniu monitora i otwarciu aplikacji ChatGPT kliknij ikonę odświeżania (okrągła strzałka), znajdującą się bezpośrednio obok przycisku zamknięcia (X) na pasku monitora. Dopiero wtedy program pobierze aktualne dane o wykorzystaniu limitu. Odczyt nie odbywa się automatycznie; aby zaktualizować dane, ponownie kliknij ikonę odświeżania.

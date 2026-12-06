@@ -41,7 +41,7 @@ sealed class MonitorForm : Form {
  refresh.Font=new Font("Segoe UI Symbol",10);close.Font=new Font("Segoe UI",10);
  refresh.Padding=Padding.Empty;close.Padding=Padding.Empty;
  refresh.TextAlign=ContentAlignment.MiddleCenter;close.TextAlign=ContentAlignment.MiddleCenter;
- tip.SetToolTip(refresh,"Odswiez limit");tip.SetToolTip(close,"Zamknij monitor v07");
+ tip.SetToolTip(refresh,"Odswiez limit");tip.SetToolTip(close,"Zamknij monitor v08");
  refresh.Click+=async (_,_)=>await ReadLimits(); close.Click+=(_,_)=>Close();
  timer.Tick+=(_,_)=>PositionBar(); timer.Start();
  Shown+=(_,_)=>PositionBar();
@@ -60,8 +60,8 @@ sealed class MonitorForm : Form {
  int width=r.Right-r.Left;
  if(width<900){Hide();return;}
  int leftReserve=250, rightReserve=250;
- int w=width-leftReserve-rightReserve;
- int x=r.Left+leftReserve, y=r.Top+5;
+ int w=Math.Min(880,width-leftReserve-rightReserve);
+ int x=r.Left+(width-w)/2, y=r.Top+5;
  if(!Visible)Show();
  SetWindowPos(Handle,new IntPtr(-1),x,y,w,34,0x0010);
  } catch {Hide();}

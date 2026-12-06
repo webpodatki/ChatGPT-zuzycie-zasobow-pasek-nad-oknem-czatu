@@ -29,3 +29,14 @@ To zewnętrzna nakładka, nie oficjalna wtyczka OpenAI. Może zasłaniać elemen
 v05: przeniesienie na górną belkę, usunięcie UI Automation.
 v06–v07: poprawa przycisków, graficzne symbole i obwódki.
 v08: ograniczenie szerokości do 880 px, wyśrodkowanie. Kod aplikacji: commit 48c21a5d0528fade12c50ce454cf5f43f33ab13a.
+
+## Autorstwo i sposób powstania projektu
+
+Projekt powstał z inicjatywy Rafała Kotyły, który nie jest programistą. Jest autorem koncepcji, założeń funkcjonalnych oraz sposobu prezentacji danych.
+
+Całość prac programistycznych została wykonana przez sztuczną inteligencję ChatGPT pod jego kierownictwem. Autor moderował proces tworzenia oprogramowania, określał wymagania, przeprowadzał testy użytkowe, identyfikował niedoskonałości oraz podejmował decyzje dotyczące dalszego rozwoju projektu.
+
+Projekt stanowi praktyczny przykład współpracy człowieka nieposiadającego umiejętności programistycznych ze sztuczną inteligencją w procesie tworzenia funkcjonalnego oprogramowania.
+
+**Autor projektu i kierownik prac:** Rafał Kotyła  
+**Realizacja programistyczna:** ChatGPT (OpenAI)

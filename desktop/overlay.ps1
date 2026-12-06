@@ -9,13 +9,15 @@ public static class OverlayNative {
  [DllImport("user32.dll")] public static extern bool IsIconic(IntPtr h);
  [DllImport("user32.dll")] public static extern bool SetWindowPos(IntPtr h, IntPtr after, int x, int y, int w, int height, uint flags);
  [DllImport("user32.dll")] public static extern uint GetDpiForWindow(IntPtr h);
+ [DllImport("user32.dll", EntryPoint="SetWindowLongPtrW")] public static extern IntPtr SetWindowLongPtr(IntPtr h, int index, IntPtr value);
+ [DllImport("user32.dll", EntryPoint="GetWindowLongPtrW")] public static extern IntPtr GetWindowLongPtr(IntPtr h, int index);
 }
 '@
 [xml]$xaml = @'
 <Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
  xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
  Title="ChatGPT Usage" Width="700" Height="20" MinWidth="320" MinHeight="20" FontSize="11"
- WindowStyle="None" ResizeMode="NoResize" Topmost="True" ShowActivated="False"
+ WindowStyle="None" ResizeMode="NoResize" Topmost="False" ShowActivated="False"
  ShowInTaskbar="False" Background="#F5F5F5" Foreground="#303030">
  <Window.Resources>
   <Style TargetType="Button">
@@ -123,15 +125,15 @@ $refresh.Add_Click({
  } catch { $status.Text = 'Cannot start Node.js'; $refresh.IsEnabled = $true }
 })
 $positionTimer = New-Object Windows.Threading.DispatcherTimer
-$positionTimer.Interval = [TimeSpan]::FromMilliseconds(500)
+$positionTimer.Interval = [TimeSpan]::FromMilliseconds(150)
 $positionTimer.Add_Tick({
  try {
   $handle = (New-Object Windows.Interop.WindowInteropHelper $window).Handle
   $fg = [OverlayNative]::GetForegroundWindow()
   $target = Get-Process ChatGPT -ErrorAction SilentlyContinue | Where-Object {
-   $_.MainWindowHandle -ne 0 -and ($_.MainWindowHandle -eq $fg -or $fg -eq $handle)
+   $_.MainWindowHandle -ne 0 -and ($_.MainWindowHandle -eq $fg)
   } | Select-Object -First 1
-  if (!$target -or [OverlayNative]::IsIconic($target.MainWindowHandle)) { $window.Opacity = 0; $window.IsHitTestVisible = $false; return }
+  if (!$target -or [OverlayNative]::IsIconic($target.MainWindowHandle)) { $window.Hide(); return }
   $root = [System.Windows.Automation.AutomationElement]::FromHandle($target.MainWindowHandle)
   $condition = New-Object System.Windows.Automation.PropertyCondition(
    [System.Windows.Automation.AutomationElement]::ClassNameProperty, 'ProseMirror')
@@ -144,7 +146,9 @@ $positionTimer.Add_Tick({
   $dpi = [OverlayNative]::GetDpiForWindow($target.MainWindowHandle)
   $h = [int][Math]::Round(20 * $dpi / 96)
   if ($h -le 0) { throw 'Invalid DPI' }
-  [void][OverlayNative]::SetWindowPos($handle, [IntPtr](-1), [int]$r.X, [int]($r.Y-$h-2), [int]$r.Width, $h, 0x0010)
+  [void][OverlayNative]::SetWindowLongPtr($handle, -8, $target.MainWindowHandle)
+  if (!$window.IsVisible) { $window.Show() }
+  [void][OverlayNative]::SetWindowPos($handle, [IntPtr]::Zero, [int]$r.X, [int]($r.Y-$h-2), [int]$r.Width, $h, 0x0010)
   $theme = Get-ItemPropertyValue 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize' AppsUseLightTheme -ErrorAction SilentlyContinue
   $converter = New-Object Windows.Media.BrushConverter
   if ($theme -eq 0) {
@@ -156,10 +160,16 @@ $positionTimer.Add_Tick({
   }
   $window.Opacity = 1
   $window.IsHitTestVisible = $true
- } catch { $window.Opacity = 0; $window.IsHitTestVisible = $false }
+ } catch { $window.Hide() }
 })
 $window.Opacity = 0
-$window.Add_SourceInitialized({ $positionTimer.Start() })
+$window.Add_SourceInitialized({
+ $h = (New-Object Windows.Interop.WindowInteropHelper $window).Handle
+ $style = [OverlayNative]::GetWindowLongPtr($h,-20).ToInt64()
+ [void][OverlayNative]::SetWindowLongPtr($h,-20,[IntPtr]($style -bor 0x08000000 -bor 0x80))
+ $positionTimer.Start()
+})
 $close.Add_Click({ $window.Close() })
-$window.Add_Closed({ $positionTimer.Stop(); $timer.Stop(); if ($script:proc) { $script:proc.Dispose() } })
-[void]$window.ShowDialog()
+$window.Add_Closed({ $positionTimer.Stop(); $timer.Stop(); if ($script:proc) { $script:proc.Dispose() }; [Windows.Threading.Dispatcher]::CurrentDispatcher.InvokeShutdown() })
+$window.Show()
+[Windows.Threading.Dispatcher]::Run()

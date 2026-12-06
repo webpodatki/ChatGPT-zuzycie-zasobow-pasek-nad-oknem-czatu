@@ -6,8 +6,6 @@ using System;
 using System.Runtime.InteropServices;
 public static class OverlayNative {
  [DllImport("user32.dll")] public static extern IntPtr GetForegroundWindow();
- [DllImport("user32.dll")] public static extern uint GetWindowThreadProcessId(IntPtr h, out uint pid);
- [DllImport("user32.dll")] public static extern IntPtr GetAncestor(IntPtr h, uint flags);
  [DllImport("user32.dll")] public static extern bool IsIconic(IntPtr h);
  [DllImport("user32.dll")] public static extern bool SetWindowPos(IntPtr h, IntPtr after, int x, int y, int w, int height, uint flags);
  [DllImport("user32.dll")] public static extern uint GetDpiForWindow(IntPtr h);
@@ -126,34 +124,29 @@ $refresh.Add_Click({
   $timer.Start()
  } catch { $status.Text = 'Cannot start Node.js'; $refresh.IsEnabled = $true }
 })
-$script:lastBoundsAt = [DateTime]::MinValue
 $positionTimer = New-Object Windows.Threading.DispatcherTimer
 $positionTimer.Interval = [TimeSpan]::FromMilliseconds(150)
 $positionTimer.Add_Tick({
  try {
   $handle = (New-Object Windows.Interop.WindowInteropHelper $window).Handle
   $fg = [OverlayNative]::GetForegroundWindow()
-  $fg = [OverlayNative]::GetAncestor($fg, 2)
-  [uint32]$ownerPid = 0
-  [void][OverlayNative]::GetWindowThreadProcessId($fg, [ref]$ownerPid)
-  $target = Get-Process -Id $ownerPid -ErrorAction SilentlyContinue
-  if (!$target -or $target.ProcessName -ne 'ChatGPT' -or [OverlayNative]::IsIconic($fg)) { $script:lastBoundsAt = [DateTime]::MinValue; $window.Hide(); return }
-  $root = [System.Windows.Automation.AutomationElement]::FromHandle($fg)
+  $target = Get-Process ChatGPT -ErrorAction SilentlyContinue | Where-Object {
+   $_.MainWindowHandle -ne 0 -and ($_.MainWindowHandle -eq $fg)
+  } | Select-Object -First 1
+  if (!$target -or [OverlayNative]::IsIconic($target.MainWindowHandle)) { $window.Hide(); return }
+  $root = [System.Windows.Automation.AutomationElement]::FromHandle($target.MainWindowHandle)
   $condition = New-Object System.Windows.Automation.PropertyCondition(
    [System.Windows.Automation.AutomationElement]::ClassNameProperty, 'ProseMirror')
-  $editors = $root.FindAll([System.Windows.Automation.TreeScope]::Descendants, $condition)
-  $editor = $editors | Where-Object { !$_.Current.IsOffscreen -and !$_.Current.BoundingRectangle.IsEmpty } | Sort-Object { $_.Current.BoundingRectangle.Bottom } -Descending | Select-Object -First 1
-  if (!$editor) { throw 'Editor unavailable' }
+  $editor = $root.FindFirst([System.Windows.Automation.TreeScope]::Descendants, $condition)
+  if (!$editor -or $editor.Current.IsOffscreen) { throw 'Editor unavailable' }
   $parent = [System.Windows.Automation.TreeWalker]::ControlViewWalker.GetParent($editor)
-  if (!$parent) { throw 'Composer unavailable' }
-  $class = $parent.Current.ClassName
-  if ($class -ne 'contents' -and $class -notmatch 'flex flex-col justify-end') { throw 'Composer unavailable' }
+  if (!$parent -or $parent.Current.ClassName -notmatch 'flex flex-col justify-end') { throw 'Composer unavailable' }
   $r = $parent.Current.BoundingRectangle
   if ($r.IsEmpty -or $r.Width -lt 320 -or $r.Height -le 0) { throw 'Invalid bounds' }
-  $dpi = [OverlayNative]::GetDpiForWindow($fg)
+  $dpi = [OverlayNative]::GetDpiForWindow($target.MainWindowHandle)
   $h = [int][Math]::Round(20 * $dpi / 96)
   if ($h -le 0) { throw 'Invalid DPI' }
-  [void][OverlayNative]::SetWindowLongPtr($handle, -8, $fg)
+  [void][OverlayNative]::SetWindowLongPtr($handle, -8, $target.MainWindowHandle)
   if (!$window.IsVisible) { $window.Show() }
   [void][OverlayNative]::SetWindowPos($handle, [IntPtr]::Zero, [int]$r.X, [int]($r.Y-$h-2), [int]$r.Width, $h, 0x0010)
   $theme = Get-ItemPropertyValue 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize' AppsUseLightTheme -ErrorAction SilentlyContinue
@@ -167,8 +160,7 @@ $positionTimer.Add_Tick({
   }
   $window.Opacity = 1
   $window.IsHitTestVisible = $true
-  $script:lastBoundsAt = [DateTime]::UtcNow
- } catch { if (([DateTime]::UtcNow - $script:lastBoundsAt).TotalMilliseconds -gt 1200) { $window.Hide() } }
+ } catch { $window.Hide() }
 })
 $window.Opacity = 0
 $window.Add_SourceInitialized({

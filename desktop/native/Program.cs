@@ -26,7 +26,9 @@ sealed class MonitorForm : Form {
  readonly Button close = new(){Text="×",Dock=DockStyle.Right,Width=32};
  readonly ToolTip tip = new();
  readonly CancellationTokenSource lifetime = new();
- bool seen, busy;
+ bool busy;
+ int offsetX=0, offsetY=-125;
+ readonly ContextMenuStrip menu=new();
  int absent;
  protected override bool ShowWithoutActivation => true;
  protected override CreateParams CreateParams { get { var p=base.CreateParams; p.ExStyle |= 0x08000000 | 0x80; return p; } }
@@ -34,6 +36,13 @@ sealed class MonitorForm : Form {
  FormBorderStyle=FormBorderStyle.None; ShowInTaskbar=false; TopMost=true;
  StartPosition=FormStartPosition.Manual; Location=new Point(-10000,-10000); Size=new Size(700,24);
  Controls.Add(bar); Controls.Add(status); Controls.Add(refresh); Controls.Add(close);
+ foreach(var item in new (string Label,int X,int Y)[]{("W lewo", -10,0),("W prawo",10,0),("W górę",0,-10),("W dół",0,10),("Chat – pozycja początkowa",215,0),("Work – pozycja początkowa",0,-85)}) {
+ var entry=menu.Items.Add(item.Label);
+ entry.Click+=(_,_)=>{if(item.Label.Contains("początkowa")){offsetX=item.X;offsetY=-125+item.Y;}else{offsetX+=item.X;offsetY+=item.Y;}PositionBar();};
+ }
+ status.ContextMenuStrip=menu;bar.ContextMenuStrip=menu;
+ tip.SetToolTip(status,"Prawy przycisk: ustaw pozycję Chat / Work"); 
+ refresh.Font=new Font("Segoe UI",9);close.Font=new Font("Segoe UI",9);
  refresh.Click+=async (_,_)=>await ReadLimits(); close.Click+=(_,_)=>Close();
  timer.Tick+=(_,_)=>PositionBar(); timer.Start();
  Shown+=(_,_)=>PositionBar();
@@ -44,13 +53,14 @@ sealed class MonitorForm : Form {
  var processes=Process.GetProcessesByName("ChatGPT");
  bool exists=processes.Length>0;
  foreach(var p in processes)p.Dispose();
- if(!exists){Hide();if(++absent>=10)Close();return;} absent=0;seen=true;
+ if(!exists){Hide();if(++absent>=10)Close();return;} absent=0;
  var h=GetForegroundWindow();GetWindowThreadProcessId(h,out uint pid);
  if(pid==0){Hide();return;}
  using var active=Process.GetProcessById((int)pid);
  if(!active.ProcessName.Equals("ChatGPT",StringComparison.OrdinalIgnoreCase)||IsIconic(h)||!GetWindowRect(h,out var r)){Hide();return;}
  int w=Math.Min(1105,Math.Max(320,r.Right-r.Left-100));
- int x=r.Left+(r.Right-r.Left-w)/2, y=r.Bottom-125;
+ int x=r.Left+(r.Right-r.Left-w)/2+offsetX, y=r.Bottom+offsetY;
+ x=Math.Clamp(x,r.Left,Math.Max(r.Left,r.Right-w)); y=Math.Clamp(y,r.Top,Math.Max(r.Top,r.Bottom-24));
  if(!Visible)Show();
  SetWindowPos(Handle,new IntPtr(-1),x,y,w,24,0x0010);
  } catch {Hide();}

@@ -40,3 +40,7 @@ Projekt stanowi praktyczny przykład współpracy człowieka nieposiadającego u
 
 **Autor projektu i kierownik prac:** Rafał Kotyła  
 **Realizacja programistyczna:** ChatGPT (OpenAI)
+
+## Test użytkowy wydania 0.8.0
+
+6 grudnia 2026 r. Rafał Kotyła przetestował poprawiony polskojęzyczny instalator, zainstalował i uruchomił aplikację na swoim komputerze z Windows oraz potwierdził jej prawidłowe działanie. Jest to potwierdzenie testu na jednym stanowisku, nie certyfikacja zgodności ze wszystkimi konfiguracjami Windows.

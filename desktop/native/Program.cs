@@ -22,8 +22,8 @@ sealed class MonitorForm : Form {
  readonly System.Windows.Forms.Timer timer = new(){Interval=500};
  readonly Label status = new(){Text="Odswiez limit",AutoSize=true,Dock=DockStyle.Left};
  readonly ProgressBar bar = new(){Dock=DockStyle.Fill,Maximum=100};
- readonly Button refresh = new(){Text="R",Dock=DockStyle.Right,Width=32};
- readonly Button close = new(){Text="X",Dock=DockStyle.Right,Width=32};
+ readonly Button refresh = new(){Text="\u21BB",Dock=DockStyle.Right,Width=32};
+ readonly Button close = new(){Text="\u00D7",Dock=DockStyle.Right,Width=32};
  readonly ToolTip tip = new();
  readonly CancellationTokenSource lifetime = new();
  bool busy;
@@ -36,8 +36,12 @@ sealed class MonitorForm : Form {
  Controls.Add(bar); Controls.Add(status); Controls.Add(refresh); Controls.Add(close);
  status.TextAlign=ContentAlignment.MiddleLeft;
  refresh.FlatStyle=FlatStyle.Flat;close.FlatStyle=FlatStyle.Flat;
- refresh.FlatAppearance.BorderSize=0;close.FlatAppearance.BorderSize=0;
- tip.SetToolTip(refresh,"Odswiez limit");tip.SetToolTip(close,"Zamknij monitor v05");
+ refresh.FlatAppearance.BorderSize=1;close.FlatAppearance.BorderSize=1;
+ refresh.FlatAppearance.BorderColor=SystemColors.ControlDark;close.FlatAppearance.BorderColor=SystemColors.ControlDark;
+ refresh.Font=new Font("Segoe UI Symbol",10);close.Font=new Font("Segoe UI",10);
+ refresh.Padding=Padding.Empty;close.Padding=Padding.Empty;
+ refresh.TextAlign=ContentAlignment.MiddleCenter;close.TextAlign=ContentAlignment.MiddleCenter;
+ tip.SetToolTip(refresh,"Odswiez limit");tip.SetToolTip(close,"Zamknij monitor v06");
  refresh.Click+=async (_,_)=>await ReadLimits(); close.Click+=(_,_)=>Close();
  timer.Tick+=(_,_)=>PositionBar(); timer.Start();
  Shown+=(_,_)=>PositionBar();

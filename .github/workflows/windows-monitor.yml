@@ -1,0 +1,31 @@
+name: Windows Monitor installer
+on:
+  push:
+    branches: [gpt/windows-installer]
+    paths: ['desktop/native/**', '.github/workflows/windows-monitor.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - name: Publish self-contained Windows x64
+        run: dotnet publish desktop/native/Monitor.csproj -c Release -r win-x64 --self-contained true -o desktop/native/publish
+      - name: Install Inno Setup
+        run: choco install innosetup -y --no-progress
+      - name: Build installer
+        shell: pwsh
+        run: |
+          & "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" desktop/native/installer.iss
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $stamp = Get-Date -Format 'yyyy-MM-dd--HHmm'
+          Rename-Item desktop/native/installer-output/ChatGPT_Monitor_v08_Setup.exe "ChatGPT_Monitor_v08_${stamp}_Setup.exe"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ChatGPT-Monitor-v08-Windows-x64
+          path: desktop/native/installer-output/*.exe

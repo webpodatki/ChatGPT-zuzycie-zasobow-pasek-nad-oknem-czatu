@@ -6,6 +6,8 @@ using System;
 using System.Runtime.InteropServices;
 public static class OverlayNative {
  [DllImport("user32.dll")] public static extern IntPtr GetForegroundWindow();
+ [DllImport("user32.dll")] public static extern uint GetWindowThreadProcessId(IntPtr h, out uint pid);
+ [DllImport("user32.dll")] public static extern IntPtr GetAncestor(IntPtr h, uint flags);
  [DllImport("user32.dll")] public static extern bool IsIconic(IntPtr h);
  [DllImport("user32.dll")] public static extern bool SetWindowPos(IntPtr h, IntPtr after, int x, int y, int w, int height, uint flags);
  [DllImport("user32.dll")] public static extern uint GetDpiForWindow(IntPtr h);
@@ -131,14 +133,16 @@ $positionTimer.Add_Tick({
  try {
   $handle = (New-Object Windows.Interop.WindowInteropHelper $window).Handle
   $fg = [OverlayNative]::GetForegroundWindow()
-  $target = Get-Process ChatGPT -ErrorAction SilentlyContinue | Where-Object {
-   $_.MainWindowHandle -ne 0 -and ($_.MainWindowHandle -eq $fg)
-  } | Select-Object -First 1
-  if (!$target -or [OverlayNative]::IsIconic($target.MainWindowHandle)) { $script:lastBoundsAt = [DateTime]::MinValue; $window.Hide(); return }
-  $root = [System.Windows.Automation.AutomationElement]::FromHandle($target.MainWindowHandle)
+  $fg = [OverlayNative]::GetAncestor($fg, 2)
+  [uint32]$ownerPid = 0
+  [void][OverlayNative]::GetWindowThreadProcessId($fg, [ref]$ownerPid)
+  $target = Get-Process -Id $ownerPid -ErrorAction SilentlyContinue
+  if (!$target -or $target.ProcessName -ne 'ChatGPT' -or [OverlayNative]::IsIconic($fg)) { $script:lastBoundsAt = [DateTime]::MinValue; $window.Hide(); return }
+  $root = [System.Windows.Automation.AutomationElement]::FromHandle($fg)
   $condition = New-Object System.Windows.Automation.PropertyCondition(
    [System.Windows.Automation.AutomationElement]::ClassNameProperty, 'ProseMirror')
-  $editor = $root.FindFirst([System.Windows.Automation.TreeScope]::Descendants, $condition)
+  $editors = $root.FindAll([System.Windows.Automation.TreeScope]::Descendants, $condition)
+  $editor = $editors | Where-Object { !$_.Current.IsOffscreen -and !$_.Current.BoundingRectangle.IsEmpty } | Sort-Object { $_.Current.BoundingRectangle.Bottom } -Descending | Select-Object -First 1
   if (!$editor) { throw 'Editor unavailable' }
   $parent = [System.Windows.Automation.TreeWalker]::ControlViewWalker.GetParent($editor)
   if (!$parent) { throw 'Composer unavailable' }
@@ -146,10 +150,10 @@ $positionTimer.Add_Tick({
   if ($class -ne 'contents' -and $class -notmatch 'flex flex-col justify-end') { throw 'Composer unavailable' }
   $r = $parent.Current.BoundingRectangle
   if ($r.IsEmpty -or $r.Width -lt 320 -or $r.Height -le 0) { throw 'Invalid bounds' }
-  $dpi = [OverlayNative]::GetDpiForWindow($target.MainWindowHandle)
+  $dpi = [OverlayNative]::GetDpiForWindow($fg)
   $h = [int][Math]::Round(20 * $dpi / 96)
   if ($h -le 0) { throw 'Invalid DPI' }
-  [void][OverlayNative]::SetWindowLongPtr($handle, -8, $target.MainWindowHandle)
+  [void][OverlayNative]::SetWindowLongPtr($handle, -8, $fg)
   if (!$window.IsVisible) { $window.Show() }
   [void][OverlayNative]::SetWindowPos($handle, [IntPtr]::Zero, [int]$r.X, [int]($r.Y-$h-2), [int]$r.Width, $h, 0x0010)
   $theme = Get-ItemPropertyValue 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize' AppsUseLightTheme -ErrorAction SilentlyContinue

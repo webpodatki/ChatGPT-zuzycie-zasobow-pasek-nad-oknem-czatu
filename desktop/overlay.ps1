@@ -14,14 +14,26 @@ public static class OverlayNative {
 [xml]$xaml = @'
 <Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
  xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
- Title="ChatGPT Usage" Width="700" Height="36" MinWidth="320" MinHeight="36"
+ Title="ChatGPT Usage" Width="700" Height="20" MinWidth="320" MinHeight="20" FontSize="11"
  WindowStyle="None" ResizeMode="NoResize" Topmost="True" ShowActivated="False"
- ShowInTaskbar="False" Background="#202020" Foreground="#EEEEEE">
- <DockPanel Margin="6,2">
-  <Button x:Name="CloseButton" DockPanel.Dock="Right" Content="X" Width="25"/>
-  <Button x:Name="RefreshButton" DockPanel.Dock="Right" Content="Refresh" Width="65" Margin="4,0"/>
+ ShowInTaskbar="False" Background="#F5F5F5" Foreground="#303030">
+ <Window.Resources>
+  <Style TargetType="Button">
+   <Setter Property="Background" Value="Transparent"/>
+   <Setter Property="BorderThickness" Value="0"/>
+   <Setter Property="Padding" Value="0"/>
+   <Setter Property="Foreground" Value="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Window}}"/>
+   <Setter Property="Template">
+    <Setter.Value><ControlTemplate TargetType="Button"><Border Background="{TemplateBinding Background}" CornerRadius="3"><ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/></Border><ControlTemplate.Triggers><Trigger Property="IsMouseOver" Value="True"><Setter Property="Background" Value="#33888888"/></Trigger><Trigger Property="IsEnabled" Value="False"><Setter Property="Opacity" Value="0.4"/></Trigger></ControlTemplate.Triggers></ControlTemplate></Setter.Value>
+   </Setter>
+  </Style>
+ </Window.Resources>
+ <DockPanel Margin="5,0">
+  <Button x:Name="CloseButton" DockPanel.Dock="Right" Content="&#x00D7;" Width="20" ToolTip="Zamknij"/>
+  <Button x:Name="RefreshButton" DockPanel.Dock="Right" Content="&#x21BB;" Width="22" FontSize="15" ToolTip="Odswiez limity"/>
   <TextBlock x:Name="Status" DockPanel.Dock="Left" VerticalAlignment="Center" Text="No data" Margin="0,0,8,0"/>
-  <StackPanel x:Name="Windows" Orientation="Horizontal" VerticalAlignment="Center"/>
+  <TextBlock x:Name="Resets" DockPanel.Dock="Right" VerticalAlignment="Center" Margin="8,0,4,0"/>
+  <UniformGrid x:Name="Windows" Rows="1" VerticalAlignment="Center"/>
  </DockPanel>
 </Window>
 '@
@@ -29,6 +41,7 @@ $reader = New-Object System.Xml.XmlNodeReader $xaml
 $window = [Windows.Markup.XamlReader]::Load($reader)
 $status = $window.FindName('Status')
 $windows = $window.FindName('Windows')
+$resets = $window.FindName('Resets')
 $refresh = $window.FindName('RefreshButton')
 $close = $window.FindName('CloseButton')
 $script:proc = $null
@@ -44,28 +57,40 @@ $timer.Add_Tick({
   if ($script:proc.ExitCode -ne 0) { throw 'Read failed' }
   $data = $raw | ConvertFrom-Json
   $windows.Children.Clear()
-  $status.Text = "$($data.plan) | R:$($data.resets)".ToUpperInvariant()
-  if ($null -eq $data.resets) { $status.Text = "$($data.plan) | R:?" }
+  $status.Text = "$($data.plan) |".ToUpperInvariant()
+  $resets.Text = if ($null -eq $data.resets) { '| R:?' } else { "| R:$($data.resets)" }
   $status.ToolTip = "Read: $($data.readAt)"
   foreach ($item in $data.windows) {
    $label = New-Object Windows.Controls.TextBlock
    $label.VerticalAlignment = 'Center'
    $name = switch ($item.windowDurationMins) { 300 {'5H'} 10080 {'L7D'} default {"$($item.windowDurationMins)m"} }
-   $label.Text = "$name $($item.usedPercent)% "
+    $label.Text = "$name  "
+   $percent = New-Object Windows.Controls.TextBlock
+   $percent.Text = "  $($item.usedPercent)%"
+   $percent.VerticalAlignment = "Center"
+   $panel = New-Object Windows.Controls.DockPanel
+   $panel.Margin = "0,0,6,0"
+   [Windows.Controls.DockPanel]::SetDock($label,"Left")
+   [Windows.Controls.DockPanel]::SetDock($percent,"Right")
    $bar = New-Object Windows.Controls.ProgressBar
-   $bar.Width = 110
+   $bar.MinWidth = 10
+   $bar.Background = [Windows.Media.BrushConverter]::new().ConvertFromString("#33888888")
+   $bar.BorderThickness = "0"
    $bar.Height = 6
    $bar.Maximum = 100
    $bar.Value = $item.usedPercent
    $bar.Foreground = [Windows.Media.Brushes]::MediumSeaGreen
-   $bar.Margin = '0,0,8,0'
+   $bar.Margin = '0'
+   $bar.VerticalAlignment = 'Center'
    if ($null -ne $item.resetsAt) {
     $tip = 'Reset: ' + [DateTimeOffset]::FromUnixTimeSeconds([long]$item.resetsAt).LocalDateTime.ToString('yyyy-MM-dd HH:mm')
     $label.ToolTip = $tip
     $bar.ToolTip = $tip
    }
-   [void]$windows.Children.Add($label)
-   [void]$windows.Children.Add($bar)
+   [void]$panel.Children.Add($label)
+   [void]$panel.Children.Add($percent)
+   [void]$panel.Children.Add($bar)
+   [void]$windows.Children.Add($panel)
   }
   if (@($data.windows).Count -eq 0) { $status.Text += ' | No limits returned' }
  } catch {
@@ -92,7 +117,8 @@ $refresh.Add_Click({
   $script:errorTask = $script:proc.StandardError.ReadToEndAsync()
   $refresh.IsEnabled = $false
   $windows.Children.Clear()
-  $status.Text = 'Reading...'
+  $status.Text = 'Odczyt...'
+  $resets.Text = ''
   $timer.Start()
  } catch { $status.Text = 'Cannot start Node.js'; $refresh.IsEnabled = $true }
 })
@@ -116,9 +142,18 @@ $positionTimer.Add_Tick({
   $r = $parent.Current.BoundingRectangle
   if ($r.IsEmpty -or $r.Width -lt 320 -or $r.Height -le 0) { throw 'Invalid bounds' }
   $dpi = [OverlayNative]::GetDpiForWindow($target.MainWindowHandle)
-  $h = [int][Math]::Round(36 * $dpi / 96)
+  $h = [int][Math]::Round(20 * $dpi / 96)
   if ($h -le 0) { throw 'Invalid DPI' }
   [void][OverlayNative]::SetWindowPos($handle, [IntPtr](-1), [int]$r.X, [int]($r.Y-$h-2), [int]$r.Width, $h, 0x0010)
+  $theme = Get-ItemPropertyValue 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize' AppsUseLightTheme -ErrorAction SilentlyContinue
+  $converter = New-Object Windows.Media.BrushConverter
+  if ($theme -eq 0) {
+   $window.Background = $converter.ConvertFromString('#262626')
+   $window.Foreground = $converter.ConvertFromString('#EEEEEE')
+  } else {
+   $window.Background = $converter.ConvertFromString('#F5F5F5')
+   $window.Foreground = $converter.ConvertFromString('#303030')
+  }
   $window.Opacity = 1
   $window.IsHitTestVisible = $true
  } catch { $window.Opacity = 0; $window.IsHitTestVisible = $false }
